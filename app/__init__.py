@@ -5,6 +5,7 @@ from .auth import auth_bp
 from .models import db
 from .services.populate_db import initialise_database
 from .routes.games import games_bp
+from .routes.profiles import profilesBp
 
 load_dotenv()
 
