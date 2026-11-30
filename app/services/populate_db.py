@@ -5,7 +5,7 @@ import requests
 import logging
 from dotenv import load_dotenv
 from .igdb import igdb_post
-from psycopg.rows import dict_row
+from ..helpers.utils import generate_db_conn
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -66,11 +66,11 @@ def convert_game_to_row(game):
     return (game_id, title, description, release_year, genre_names, cover_image_url)
 
 
-def push_to_db(game_row, amount='single'):
+def push_to_db(game_row, amount='single', admin=None):
     """
     Uses Psycopg to push the tuple of a game into the database, does nothing if there's a conflict.
     """
-    conn = psycopg.connect(os.environ.get('DATABASE_URL'), row_factory=dict_row)
+    conn = generate_db_conn(admin=admin)
     try:
         cur = conn.cursor()
         result = None
