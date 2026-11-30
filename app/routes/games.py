@@ -45,7 +45,7 @@ def get_game_by_id(game_id):
     """
     conn = generate_db_conn()
     try:
-        game = conn.execute(f'SELECT * FROM games WHERE game_id={game_id}').fetchone()
+        game = conn.execute('SELECT * FROM games WHERE game_id = %s', (game_id,)).fetchone()
     finally:
         conn.close()
 
@@ -70,7 +70,7 @@ def get_games_by_genre(genre):
     """
     conn = generate_db_conn()
     try:
-        games = conn.execute(f"SELECT * FROM games where genre ILIKE '%{genre}%'").fetchall()
+        games = conn.execute("SELECT * FROM games where genre ILIKE %s", (f"%{genre}%",)).fetchall()
     finally:
         conn.close()
 
@@ -104,7 +104,7 @@ def search():
     
     conn = generate_db_conn()
     try:
-        games = conn.execute(f"SELECT * FROM games where title ILIKE '%{game_name}%'").fetchall()
+        games = conn.execute("SELECT * FROM games where title ILIKE %s", (f"%{game_name}%",)).fetchall()
     finally:
         conn.close()
     
@@ -190,7 +190,7 @@ def change_game_details(game_id):
 
     conn = generate_db_conn()
     try:
-        game = conn.execute(f"SELECT * FROM games where game_id = {game_id}").fetchone()
+        game = conn.execute("SELECT * FROM games where game_id = %s", (game_id,)).fetchone()
         if not game:
             return jsonify({"message": f"Game with ID {game_id} not found!"}), 404
 
@@ -198,15 +198,16 @@ def change_game_details(game_id):
             if data.get(field) != None:
                 game[field] = data[field]
 
-        conn.execute(f"""
-        UPDATE games set 
-        title = '{game['title']}',
-        description = '{game['description']}',
-        release_year = '{game['release_year']}',
-        genre = '{game['genre']}',
-        cover_image_url = '{game['cover_image_url']}'
-        WHERE game_id = {game_id}
-        """)
+        conn.execute("""
+            UPDATE games set 
+            title = %s,
+            description = %s,
+            release_year = %s,
+            genre = %s,
+            cover_image_url = %s
+            WHERE game_id = %s
+        """,
+        (game['title'], game['description'], game['release_year'], game['genre'], game['cover_image_url'], game_id),)
 
         conn.commit()
         return jsonify({
@@ -233,7 +234,7 @@ def delete_game(game_id):
     """
     conn = generate_db_conn()
     try:
-        conn.execute(f"DELETE FROM games WHERE game_id = {game_id}")
+        conn.execute("DELETE FROM games WHERE game_id = %s", (game_id,))
         conn.commit()
         return jsonify({
             "message": f"Game with ID {game_id} deleted successfully!",
