@@ -44,3 +44,56 @@ def getProfileById(profileId):
         return jsonify({"error": f"Profile with ID {profileId} not found!"}), 404
 
     return jsonify({"profile": formatProfile(profile)}), 200
+
+@profilesBp.put('/<int:profileId>')
+def updateProfile(profileId):
+    """Updates a profile's username and/or bio. Owner only."""
+    data = request.get_json(silent=True)
+    if not data or not any(field in data for field in editableFields):
+        return jsonify({"error": f"JSON body must contain at least one of: {', '.join(editableFields)}"}), 400
+
+    if 'username' in data and not (data['username'] or '').strip():
+        return jsonify({"error": "username cannot be empty."}), 400
+
+    conn = generate_db_conn()
+    try:
+        profile = conn.execute(
+            'SELECT * FROM user_profiles WHERE profile_id = %s', (profileId,)
+        ).fetchone()
+        if not profile:
+            return jsonify({"error": f"Profile with ID {profileId} not found!"}), 404
+
+        if not session.get('loggedin'):
+            return jsonify({"error": "You must be logged in to do this."}), 401
+        if session.get('id') != profile['user_id']:
+            return jsonify({"error": "You can only edit your own profile."}), 403
+
+        # Only overwrite fields sent in the request
+        for field in editableFields:
+            if field in data:
+                profile[field] = data[field].strip() if field == 'username' else data[field]
+
+        updatedProfile = conn.execute(
+            """UPDATE user_profiles
+               SET username = %s, bio = %s
+               WHERE profile_id = %s
+               RETURNING *""",
+            (profile['username'], profile['bio'], profileId),
+        ).fetchone()
+        conn.commit()
+    except errors.UniqueViolation:
+        conn.rollback()
+        return jsonify({"error": "That username is already taken."}), 409
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"Database error while updating profile: {e}"}), 500
+    finally:
+        conn.close()
+
+    # Keep session username in sync
+    session['username'] = updatedProfile['username']
+
+    return jsonify({
+        "message": "Profile updated successfully!",
+        "profile": formatProfile(updatedProfile),
+    }), 200
