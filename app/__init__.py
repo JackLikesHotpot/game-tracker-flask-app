@@ -5,6 +5,7 @@ from .auth import auth_bp
 from .models import db
 from .services.populate_db import initialise_database
 from .routes.games import games_bp
+from .routes.profiles import profilesBp
 
 load_dotenv()
 
@@ -28,6 +29,7 @@ def create_app(test_config=None):
     db.init_app(app)
     app.register_blueprint(auth_bp)
     app.register_blueprint(games_bp)
+    app.register_blueprint(profilesBp)
 
     with app.app_context():
         db.create_all()
