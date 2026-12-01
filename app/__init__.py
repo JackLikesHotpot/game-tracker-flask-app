@@ -20,6 +20,7 @@ def create_app():
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(games_bp)
+    app.register_blueprint(profilesBp)
 
     initialise_database()
 

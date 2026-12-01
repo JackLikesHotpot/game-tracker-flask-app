@@ -20,10 +20,10 @@ def formatProfile(profile):
             "href": url_for('profiles.getProfileById', profileId=profile['profile_id']),
             "method": "GET",
         },
-        "list": {
-            "href": url_for('lists.getUserList', userId=profile['user_id']),
-            "method": "GET",
-        },
+        # "list": {
+        #     "href": url_for('lists.getUserList', userId=profile['user_id']),
+        #     "method": "GET",
+        # },
     }
 
 
