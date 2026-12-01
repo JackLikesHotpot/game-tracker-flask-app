@@ -1,7 +1,8 @@
-from flask import Blueprint, jsonify, request, session
+from flask import g, Blueprint, jsonify, request, session
 from sqlalchemy.exc import IntegrityError
 from .models import User, db, UserProfile
 from functools import wraps
+from .rls import send_identity
 
 auth_bp = Blueprint("auth", __name__, url_prefix='/api')
 
@@ -49,6 +50,7 @@ def login():
     session.clear()
     session["loggedin"] = True
     session["id"] = user.user_id
+    session["is_admin"] = user.is_admin
     session["username"] = user.profile.username if user.profile else None
 
     return jsonify({"message": "Logged in successfully!"}), 200
@@ -74,10 +76,15 @@ def register():
 
     user = User(email=email)
     user.set_password(password)
-    user.profile = UserProfile(username=username)
     db.session.add(user)
 
     try:
+        db.session.flush()
+        g.user_id = str(user.user_id)
+        g.is_admin = "false"
+        send_identity(db.session.connection())
+
+        user.profile = UserProfile(username=username)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
