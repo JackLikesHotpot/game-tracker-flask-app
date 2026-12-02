@@ -87,13 +87,3 @@ def push_to_db(game_row, amount='single', user_id=None, is_admin=None):
         raise
     finally:
         conn.close()
-
-def initialise_database():
-    """
-    Function to populate the database with some games on load, calls every other function in this file.
-    """
-    games = get_games_by_date()
-    rows = [convert_game_to_row(game) for game in games]
-    push_to_db(rows, 'many')
-    print(f'Pushed {len(rows)} rows into database.')
-    return
