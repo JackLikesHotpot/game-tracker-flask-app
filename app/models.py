@@ -15,6 +15,7 @@ class User(db.Model):
   created_at = db.Column(
       db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
   )
+  is_admin = db.Column(db.Boolean, nullable=False, default=False)
 
   profile = db.relationship(
       'UserProfile', back_populates='user', uselist=False,

@@ -6,6 +6,7 @@ from .models import db
 from .services.populate_db import initialise_database
 from .routes.games import games_bp
 from .routes.profiles import profilesBp
+from .rls import init_rls
 
 load_dotenv()
 
@@ -33,7 +34,8 @@ def create_app(test_config=None):
 
     with app.app_context():
         db.create_all()
-        if not app.config.get("TESTING"):
-            initialise_database()
+        # if not app.config.get("TESTING"):
+        #     initialise_database()
 
+    init_rls(app)
     return app
