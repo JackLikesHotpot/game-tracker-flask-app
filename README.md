@@ -8,6 +8,7 @@ The API is hosted on Google Cloud using Cloud Run and is available here: https:/
 
 The deployment branch for this project is [feature/gcp-deployment](https://github.com/JackLikesHotpot/game-tracker-flask-app/tree/feature/gcp-deployment).
 
+___
 
 **Access:** 
 - Public = no login needed. 
@@ -80,7 +81,7 @@ These are designed but not yet built.
 
 ___
 
-Database Schema:
+### Database Schema:
 
 ### `users`
 
