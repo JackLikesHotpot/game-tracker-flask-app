@@ -37,6 +37,10 @@ def create_app(test_config=None):
         Health check function used for GKE load balancer and Kubernetes.
         """
         return {"status": "ok"}, 200
+<<<<<<< HEAD
 
     init_rls(app)
+=======
+    
+>>>>>>> master
     return app
