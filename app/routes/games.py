@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, abort, url_for
+from flask import Blueprint, request, jsonify, abort, url_for, session
 from ..helpers.utils import generate_db_conn, validate_year
 from ..services.igdb import igdb_post
 from..services.populate_db import convert_game_to_row, push_to_db
@@ -275,3 +275,7 @@ def delete_game(game_id):
         abort(500, description=f'Database error while deleting game.')
     finally:
         conn.close()
+
+@games_bp.get('/recommendations')
+def get_recommendations():
+    user_id = session.get('user_id')
