@@ -28,6 +28,7 @@ def get_all_games():
             "title": game["title"],
             "description": game["description"],
             "release_year": game["release_year"],
+            "genre": game["genre"],
             "cover_image_url": game["cover_image_url"],
             "self": {
                 "href": url_for("games.get_game_by_id", game_id=game["game_id"]),
@@ -58,6 +59,7 @@ def get_game_by_id(game_id):
         "title": game["title"],
         "description": game["description"],
         "release_year": game["release_year"],
+        "genre": game["genre"],
         "cover_image_url": game["cover_image_url"],
         "self": {
             "href": url_for("games.get_game_by_id", game_id=game["game_id"]),
