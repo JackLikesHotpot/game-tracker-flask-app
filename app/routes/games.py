@@ -278,6 +278,55 @@ def delete_game(game_id):
     finally:
         conn.close()
 
-@games_bp.get('/recommendations')
-def get_recommendations():
-    user_id = session.get('user_id')
+@games_bp.get('/catalogue/<int:game_id>/similar')
+def get_similar(game_id):
+    """
+    GET request to get similar games as the game of a specific ID, queries IGDB and returns the top 5.
+    """
+    query = f"""
+        fields id, name, similar_games;
+        where id = {game_id};
+        limit 10;
+        """    
+    try:
+        games = igdb_post('games', query=query)
+        if not games:
+            abort(404, description=f"Game of ID {game_id} not found on IGDB!")
+        game = games[0]
+        similar_game_ids = game.get('similar_games', [])
+        if not similar_game_ids:
+            abort(404, description=f"No similar games found for '{game['name']}'")
+
+        query = f"""
+            fields id, name, summary, first_release_date, genres.name, cover.url; 
+            where id = ({','.join(str(id) for id in similar_game_ids)});
+            limit {len(similar_game_ids)};
+            """
+        similar_games = igdb_post('games', query=query)
+
+        response = []
+        for game in similar_games[:5]:
+            cover = game.get('cover')
+            genres = game.get('genres') or []
+            release_date = game.get('first_release_date')
+            response.append({
+                "game_id": game['id'],
+                "title": game['name'],
+                "description": game.get('summary'),
+                "release_year": arrow.get(release_date).year if release_date else None,
+                "cover_image_url": f"https:{cover['url']}" if cover else None,
+                "genres": ", ".join(g["name"] for g in genres)
+            })
+
+        return jsonify({"similar_games": response}), 200
+
+    except HTTPException:
+        raise
+
+    except requests.RequestException as error:
+        logger.exception(error)
+        abort(502, description='Could not currently reach IGDB, try again later.')
+
+    except Exception as error:
+        logger.exception(error)
+        abort(500, description="Error trying to fetch similar games.") 
