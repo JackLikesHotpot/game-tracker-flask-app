@@ -135,3 +135,53 @@ ___
 - Hosting: Google Cloud Run
 - CI/CD: Google Cloud Build
 - Secrets: Google Secrets Manager
+
+___
+
+### Running Locally
+
+The app can connect to the database using the Cloud SQL Auth Proxy on your local machine, so you can run and test API routes locally.
+
+#### Prerequisites
+
+- A PostgreSQL instance on Google Cloud SQL with the project's database applied (available in [schema.sql](db/schema.sql))
+ - Optional but recommended - the commands in [security.sql](db/security.sql) applied for RLS.
+- Cloud SQL Auth Proxy and `gcloud` CLI installed on local machine.
+
+##### 1. One-time setup
+
+```bash
+gcloud auth application-default login
+```
+
+You can find your instance's connection name on GCP (format `PROJECT_ID:REGION:INSTANCE_NAME`) or via command:
+
+```bash
+gcloud sql instances describe INSTANCE_NAME --format='value(connectionName)'
+```
+
+#### 2. Start the proxy
+
+Run this in its own terminal and leave it running:
+
+```bash
+cloud-sql-proxy INSTANCE_CONNECTION_NAME --port 5432
+```
+
+#### 3. Point the app at it
+
+In your local `.env` / environment:
+
+```
+DATABASE_URL='postgresql://game_tracker:PASSWORD@127.0.0.1:5432/postgres'
+```
+
+Connect as **`game_tracker`**, not `postgres`. The `postgres` role owns the tables and bypasses row-level security, so the access policies would not be enforced.
+
+Keep the single quotes around the value if the password contains `!`.
+
+#### 4. Run the app
+
+```bash
+flask run
+```
