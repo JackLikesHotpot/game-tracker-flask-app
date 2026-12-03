@@ -63,7 +63,10 @@ def get_game_by_id(game_id):
         "cover_image_url": game["cover_image_url"],
         "self": {
             "href": url_for("games.get_game_by_id", game_id=game["game_id"]),
-            "method": "GET"}}, 
+            "method": "GET"},
+        "similar": {
+            "href": url_for("games.get_similar", game_id=game["game_id"]),
+            "method": "GET"}},
         "search": {"href": url_for("games.search")}}), 200
 
 @games_bp.get('/catalogue/<genre>')
