@@ -281,7 +281,8 @@ def delete_game(game_id):
 @games_bp.get('/catalogue/<int:game_id>/similar')
 def get_similar(game_id):
     """
-    GET request to get similar games as the game of a specific ID, queries IGDB and returns the top 5.
+    GET request that queries the IGDB API to get similar games of a specific game identified by its ID.
+    Iterates through each game and formats the output into a response body to be returned by the API in a presentable format.
     """
     query = f"""
         fields id, name, similar_games;
@@ -305,7 +306,7 @@ def get_similar(game_id):
         similar_games = igdb_post('games', query=query)
 
         response = []
-        for game in similar_games[:5]:
+        for game in similar_games:
             cover = game.get('cover')
             genres = game.get('genres') or []
             release_date = game.get('first_release_date')
