@@ -1,7 +1,8 @@
-from flask import Blueprint, request, jsonify, abort, url_for, session
+from flask import Blueprint, request, jsonify, abort, url_for
 from ..helpers.utils import generate_db_conn, validate_year
 from ..services.igdb import igdb_post
 from..services.populate_db import convert_game_to_row, push_to_db
+from psycopg import errors as pg_errors
 import arrow
 from werkzeug.exceptions import HTTPException
 import requests
@@ -81,7 +82,7 @@ def get_games_by_genre(genre):
         conn.close()
 
     if not games:
-        abort(404, description='Game database not found!')
+        abort(404, description=f'Genre of {genre} not found!')
 
     response_body = []
     for game in games:
@@ -137,7 +138,6 @@ def search():
 
 @games_bp.post('/catalogue')
 def add_game():
-    # check credentials before adding
     """
     POST route which requires JSON body containing the title (and optionally the release year) of a game to be queried in the IGDB API before being added to the database.
     """
@@ -186,6 +186,9 @@ def add_game():
 
     except HTTPException:
         raise
+
+    except pg_errors.InsufficientPrivilege:
+        abort(403, description="Only admins can add games to the catalogue.")
 
     except requests.RequestException as error:
         logger.exception(error)
