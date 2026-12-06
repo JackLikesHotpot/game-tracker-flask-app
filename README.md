@@ -44,6 +44,14 @@ ___
 | `GET` | `/profiles/<profile_id>` | Get a profile | Public |
 | `PUT` | `/profiles/<profile_id>` | Update the profile bio (JSON body) | Owner |
 
+### Reviews
+
+| Method | Route | Description | Access |
+|---|---|---|---|
+| `GET` | `/games/catalogue/<game_id>/reviews` | Get all reviews for a game | Public |
+| `GET` | `/games/catalogue/<game_id>/rating` | Get a game's average rating and number of ratings | Public |
+| `GET` | `/profiles/<profile_id>/reviews` | Get all reviews by a user | Public |
+
 ### Planned routes
 
 These are designed but not yet built.
@@ -56,14 +64,6 @@ These are designed but not yet built.
 | `POST` | `/lists/<profile_id>` | Add a game to the list (JSON body: `game_id`) | Owner |
 | `PUT` | `/lists/<profile_id>/<game_id>` | Add or update a review and/or rating (JSON body) | Owner |
 | `DELETE` | `/lists/<profile_id>/<game_id>` | Remove a game from the list | Owner |
-
-#### Reviews
-
-| Method | Route | Description | Access |
-|---|---|---|---|
-| `GET` | `/games/catalogue/<game_id>/reviews` | Get all reviews for a game | Public |
-| `GET` | `/games/catalogue/<game_id>/rating` | Get a game's average rating and number of ratings | Public |
-| `GET` | `/profiles/<profile_id>/reviews` | Get all reviews by a user | Public |
 
 #### Profiles
 
