@@ -6,7 +6,7 @@ No frontend for this project is provided - every feature is used through the API
 
 The API is hosted on Google Cloud using Cloud Run and is available here: https://game-tracker-flask-app-710885592816.europe-west2.run.app/
 
-The deployment branch for this project is [feature/gcp-deployment](https://github.com/JackLikesHotpot/game-tracker-flask-app/tree/feature/gcp-deployment).
+The deployment branch for this project is [master](https://github.com/JackLikesHotpot/game-tracker-flask-app/tree/master).
 
 ___
 

@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, abort, url_for
+from flask import Blueprint, request, jsonify, abort, url_for, session
 from ..helpers.utils import generate_db_conn, validate_year
 from ..services.igdb import igdb_post
 from..services.populate_db import convert_game_to_row, push_to_db
@@ -63,7 +63,10 @@ def get_game_by_id(game_id):
         "cover_image_url": game["cover_image_url"],
         "self": {
             "href": url_for("games.get_game_by_id", game_id=game["game_id"]),
-            "method": "GET"}}, 
+            "method": "GET"},
+        "similar": {
+            "href": url_for("games.get_similar", game_id=game["game_id"]),
+            "method": "GET"}},
         "search": {"href": url_for("games.search")}}), 200
 
 @games_bp.get('/catalogue/<genre>')
@@ -277,3 +280,57 @@ def delete_game(game_id):
         abort(500, description=f'Database error while deleting game.')
     finally:
         conn.close()
+
+@games_bp.get('/catalogue/<int:game_id>/similar')
+def get_similar(game_id):
+    """
+    GET request that queries the IGDB API to get similar games of a specific game identified by its ID.
+    Iterates through each game and formats the output into a response body to be returned by the API in a presentable format.
+    """
+    query = f"""
+        fields id, name, similar_games;
+        where id = {game_id};
+        limit 10;
+        """    
+    try:
+        games = igdb_post('games', query=query)
+        if not games:
+            abort(404, description=f"Game of ID {game_id} not found on IGDB!")
+        game = games[0]
+        similar_game_ids = game.get('similar_games', [])
+        if not similar_game_ids:
+            abort(404, description=f"No similar games found for '{game['name']}'")
+
+        query = f"""
+            fields id, name, summary, first_release_date, genres.name, cover.url; 
+            where id = ({','.join(str(id) for id in similar_game_ids)});
+            limit {len(similar_game_ids)};
+            """
+        similar_games = igdb_post('games', query=query)
+
+        response = []
+        for game in similar_games:
+            cover = game.get('cover')
+            genres = game.get('genres') or []
+            release_date = game.get('first_release_date')
+            response.append({
+                "game_id": game['id'],
+                "title": game['name'],
+                "description": game.get('summary'),
+                "release_year": arrow.get(release_date).year if release_date else None,
+                "cover_image_url": f"https:{cover['url']}" if cover else None,
+                "genres": ", ".join(g["name"] for g in genres)
+            })
+
+        return jsonify({"similar_games": response}), 200
+
+    except HTTPException:
+        raise
+
+    except requests.RequestException as error:
+        logger.exception(error)
+        abort(502, description='Could not currently reach IGDB, try again later.')
+
+    except Exception as error:
+        logger.exception(error)
+        abort(500, description="Error trying to fetch similar games.") 
