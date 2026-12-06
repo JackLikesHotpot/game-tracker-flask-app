@@ -27,6 +27,27 @@ def formatProfile(profile):
     }
 
 
+@profilesBp.get('/search')
+def searchProfiles():
+    """Returns profiles whose username contains the search term (case-insensitive)."""
+    username = request.args.get('username', default='').strip()
+    if not username:
+        return jsonify({"error": "username query parameter is required, e.g. /profiles/search?username=arda"}), 400
+
+    conn = generate_db_conn()
+    try:
+        profiles = conn.execute(
+            'SELECT * FROM user_profiles WHERE username ILIKE %s ORDER BY username',
+            (f'%{username}%',),
+        ).fetchall()
+    except Exception as e:
+        return jsonify({"error": f"Database error while searching profiles: {e}"}), 500
+    finally:
+        conn.close()
+
+    # No matches is valid, so return empty list
+    return jsonify({"profiles": [formatProfile(profile) for profile in profiles]}), 200
+
 @profilesBp.get('/<int:profileId>')
 def getProfileById(profileId):
     """Returns a single profile by ID."""
