@@ -5,7 +5,7 @@ from ..helpers.utils import generate_db_conn
 profilesBp = Blueprint('profiles', __name__, url_prefix='/profiles')
 
 # Fields that can be changed through PUT
-editableFields = ['username', 'bio']
+editableFields = ['username', 'bio', 'avatar_url']
 
 
 def formatProfile(profile):
@@ -27,14 +27,33 @@ def formatProfile(profile):
     }
 
 
+@profilesBp.get('/search')
+def searchProfiles():
+    """Returns profiles whose username contains the search term (case-insensitive)."""
+    username = request.args.get('username', default='').strip()
+    if not username:
+        return jsonify({"error": "username query parameter is required, e.g. /profiles/search?username=arda"}), 400
+
+    conn = generate_db_conn()
+    try:
+        profiles = conn.execute(
+            'SELECT * FROM user_profiles WHERE username ILIKE %s ORDER BY username',
+            (f'%{username}%',),).fetchall()
+    except Exception as e:
+        return jsonify({"error": f"Database error while searching profiles: {e}"}), 500
+    finally:
+        conn.close()
+
+    # No matches is valid, so return empty list
+    return jsonify({"profiles": [formatProfile(profile) for profile in profiles]}), 200
+
 @profilesBp.get('/<int:profileId>')
 def getProfileById(profileId):
     """Returns a single profile by ID."""
     conn = generate_db_conn()
     try:
         profile = conn.execute(
-            'SELECT * FROM user_profiles WHERE profile_id = %s', (profileId,)
-        ).fetchone()
+            'SELECT * FROM user_profiles WHERE profile_id = %s', (profileId,)).fetchone()
     except Exception as e:
         return jsonify({"error": f"Database error while fetching profile: {e}"}), 500
     finally:
@@ -47,13 +66,20 @@ def getProfileById(profileId):
 
 @profilesBp.put('/<int:profileId>')
 def updateProfile(profileId):
-    """Updates a profile's username and/or bio. Owner only."""
+    """Updates a profile's username, bio and avatar. Owner only."""
     data = request.get_json(silent=True)
     if not data or not any(field in data for field in editableFields):
         return jsonify({"error": f"JSON body must contain at least one of: {', '.join(editableFields)}"}), 400
 
     if 'username' in data and not (data['username'] or '').strip():
         return jsonify({"error": "username cannot be empty."}), 400
+
+    avatarUrl = data.get('avatar_url')
+    if avatarUrl is not None:
+        if not isinstance(avatarUrl, str) or not avatarUrl.startswith(('http://', 'https://')):
+            return jsonify({"error": "avatar_url must be an http(s) link or null."}), 400
+        if len(avatarUrl) > 255:
+            return jsonify({"error": "avatar_url must be 255 characters or fewer."}), 400
 
     conn = generate_db_conn()
     try:
@@ -75,11 +101,10 @@ def updateProfile(profileId):
 
         updatedProfile = conn.execute(
             """UPDATE user_profiles
-               SET username = %s, bio = %s
+               SET username = %s, bio = %s, avatar_url = %s
                WHERE profile_id = %s
                RETURNING *""",
-            (profile['username'], profile['bio'], profileId),
-        ).fetchone()
+            (profile['username'], profile['bio'], profile['avatar_url'], profileId),).fetchone()
         conn.commit()
     except errors.UniqueViolation:
         conn.rollback()
