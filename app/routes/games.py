@@ -1,10 +1,15 @@
 from flask import Blueprint, request, jsonify, abort, url_for
-from ..helpers.utils import generate_db_conn
+from ..helpers.utils import generate_db_conn, validate_year
 from ..services.igdb import igdb_post
 from..services.populate_db import convert_game_to_row, push_to_db
+from psycopg import errors as pg_errors
 import arrow
+from werkzeug.exceptions import HTTPException
+import requests
+import logging
 
 games_bp = Blueprint('games', __name__, url_prefix='/games')
+logger = logging.getLogger(__name__)
 
 @games_bp.get('/catalogue')
 def get_all_games():
@@ -17,9 +22,6 @@ def get_all_games():
     finally:
         conn.close()
 
-    if not games:
-        abort(404, description='Game database not found!')
-
     response_body = []
     for game in games:
         response_body.append({
@@ -27,6 +29,7 @@ def get_all_games():
             "title": game["title"],
             "description": game["description"],
             "release_year": game["release_year"],
+            "genre": game["genre"],
             "cover_image_url": game["cover_image_url"],
             "self": {
                 "href": url_for("games.get_game_by_id", game_id=game["game_id"]),
@@ -45,7 +48,7 @@ def get_game_by_id(game_id):
     """
     conn = generate_db_conn()
     try:
-        game = conn.execute(f'SELECT * FROM games WHERE game_id={game_id}').fetchone()
+        game = conn.execute('SELECT * FROM games WHERE game_id = %s', (game_id,)).fetchone()
     finally:
         conn.close()
 
@@ -57,10 +60,14 @@ def get_game_by_id(game_id):
         "title": game["title"],
         "description": game["description"],
         "release_year": game["release_year"],
+        "genre": game["genre"],
         "cover_image_url": game["cover_image_url"],
         "self": {
             "href": url_for("games.get_game_by_id", game_id=game["game_id"]),
-            "method": "GET"}}, 
+            "method": "GET"},
+        "similar": {
+            "href": url_for("games.get_similar", game_id=game["game_id"]),
+            "method": "GET"}},
         "search": {"href": url_for("games.search")}}), 200
 
 @games_bp.get('/catalogue/<genre>')
@@ -70,12 +77,12 @@ def get_games_by_genre(genre):
     """
     conn = generate_db_conn()
     try:
-        games = conn.execute(f"SELECT * FROM games where genre ILIKE '%{genre}%'").fetchall()
+        games = conn.execute("SELECT * FROM games where genre ILIKE %s", (f"%{genre}%",)).fetchall()
     finally:
         conn.close()
 
     if not games:
-        abort(404, description='Game database not found!')
+        abort(404, description=f'Genre of {genre} not found!')
 
     response_body = []
     for game in games:
@@ -100,11 +107,11 @@ def search():
     """
     game_name = request.args.get('name', default='')
     if not game_name:
-        return jsonify({"error": "JSON body containing title and year is required for POST request"}), 400
+        abort(404, description="JSON body containing title and year is required for POST request")
     
     conn = generate_db_conn()
     try:
-        games = conn.execute(f"SELECT * FROM games where title ILIKE '%{game_name}%'").fetchall()
+        games = conn.execute("SELECT * FROM games where title ILIKE %s", (f"%{game_name}%",)).fetchall()
     finally:
         conn.close()
     
@@ -131,7 +138,6 @@ def search():
 
 @games_bp.post('/catalogue')
 def add_game():
-    # check credentials before adding
     """
     POST route which requires JSON body containing the title (and optionally the release year) of a game to be queried in the IGDB API before being added to the database.
     """
@@ -148,6 +154,7 @@ def add_game():
 
     where = ""
     if release_year:
+        release_year = validate_year(release_year)
         start, end = arrow.get(release_year, 1, 1).span('year')
         where = f"where first_release_date >= {start.int_timestamp} & first_release_date < {end.int_timestamp}"
     query = f"""
@@ -162,6 +169,7 @@ def add_game():
             abort(404, description=f"No game called '{title}' found on IGDB")        
         game_tuple = convert_game_to_row(games[0])
         game = push_to_db(game_tuple, 'single')
+
         return jsonify({
             "message": "Added game successfully!",
             "game": {
@@ -175,9 +183,20 @@ def add_game():
                     {"href": url_for("games.get_all_games"),
                     "method": "GET"}
             }), 201
-    
+
+    except HTTPException:
+        raise
+
+    except pg_errors.InsufficientPrivilege:
+        abort(403, description="Only admins can add games to the catalogue.")
+
+    except requests.RequestException as error:
+        logger.exception(error)
+        abort(502, description='Could not currently reach IGDB, try again later.')
+        
     except Exception as error:
-        abort(500, description=f"Error trying to add new game to database: {error}")
+        logger.exception(error)
+        abort(500, description=f"Error trying to add new game to database.")
 
 @games_bp.put('/catalogue/<int:game_id>')
 def change_game_details(game_id):
@@ -186,27 +205,35 @@ def change_game_details(game_id):
     """
     data = request.get_json(silent=True)
     if not data:
-        abort(404, description='Details must be passed into body! (title, description, release_year, genre, cover_image_url)')
+        abort(400, description='Details must be passed into body! (title, description, release_year, genre, cover_image_url)')
+
+    if data.get('release_year') is not None:
+        data['release_year'] = validate_year(data['release_year'])
 
     conn = generate_db_conn()
     try:
-        game = conn.execute(f"SELECT * FROM games where game_id = {game_id}").fetchone()
+        game = conn.execute("SELECT * FROM games where game_id = %s", (game_id,)).fetchone()
         if not game:
-            return jsonify({"message": f"Game with ID {game_id} not found!"}), 404
+            abort(404, description=f"Game with ID {game_id} not found!")
 
+        updates = 0
         for field in ['title', 'description', 'release_year', 'genre', 'cover_image_url']:
             if data.get(field) != None:
                 game[field] = data[field]
+                updates += 1
+        if updates == 0:
+            abort(400, description='Body must contain at least one of: title, description, release_year, genre, cover_image_url to update.')
 
-        conn.execute(f"""
-        UPDATE games set 
-        title = '{game['title']}',
-        description = '{game['description']}',
-        release_year = '{game['release_year']}',
-        genre = '{game['genre']}',
-        cover_image_url = '{game['cover_image_url']}'
-        WHERE game_id = {game_id}
-        """)
+        conn.execute("""
+            UPDATE games set 
+            title = %s,
+            description = %s,
+            release_year = %s,
+            genre = %s,
+            cover_image_url = %s
+            WHERE game_id = %s
+        """,
+        (game['title'], game['description'], game['release_year'], game['genre'], game['cover_image_url'], game_id),)
 
         conn.commit()
         return jsonify({
@@ -220,9 +247,13 @@ def change_game_details(game_id):
                 "method": "GET",
             }}), 200
     
+    except HTTPException:
+        raise
+
     except Exception as e:
         conn.rollback()
-        abort(500, description=f'Database error while updating game: {e}')
+        logger.exception(e)
+        abort(500, description=f'Database error while updating game.')
     finally:
         conn.close()
 
@@ -233,7 +264,9 @@ def delete_game(game_id):
     """
     conn = generate_db_conn()
     try:
-        conn.execute(f"DELETE FROM games WHERE game_id = {game_id}")
+        deleted = conn.execute("DELETE FROM games WHERE game_id = %s RETURNING game_id", (game_id,)).fetchone()
+        if not deleted:
+            abort(404, description=f'Game with ID of {game_id} not found!')
         conn.commit()
         return jsonify({
             "message": f"Game with ID {game_id} deleted successfully!",
@@ -241,9 +274,66 @@ def delete_game(game_id):
                 "href": url_for("games.get_all_games"),
                 "method": "GET",
             }}), 200
-    
+
+    except HTTPException:
+        raise
     except Exception as e:
         conn.rollback()
-        abort(500, description=f'Database error while deleting game: {e}')
+        logger.exception(e)
+        abort(500, description=f'Database error while deleting game.')
     finally:
         conn.close()
+
+@games_bp.get('/catalogue/<int:game_id>/similar')
+def get_similar(game_id):
+    """
+    GET request that queries the IGDB API to get similar games of a specific game identified by its ID.
+    Iterates through each game and formats the output into a response body to be returned by the API in a presentable format.
+    """
+    query = f"""
+        fields id, name, similar_games;
+        where id = {game_id};
+        limit 10;
+        """    
+    try:
+        games = igdb_post('games', query=query)
+        if not games:
+            abort(404, description=f"Game of ID {game_id} not found on IGDB!")
+        game = games[0]
+        similar_game_ids = game.get('similar_games', [])
+        if not similar_game_ids:
+            abort(404, description=f"No similar games found for '{game['name']}'")
+
+        query = f"""
+            fields id, name, summary, first_release_date, genres.name, cover.url; 
+            where id = ({','.join(str(id) for id in similar_game_ids)});
+            limit {len(similar_game_ids)};
+            """
+        similar_games = igdb_post('games', query=query)
+
+        response = []
+        for game in similar_games:
+            cover = game.get('cover')
+            genres = game.get('genres') or []
+            release_date = game.get('first_release_date')
+            response.append({
+                "game_id": game['id'],
+                "title": game['name'],
+                "description": game.get('summary'),
+                "release_year": arrow.get(release_date).year if release_date else None,
+                "cover_image_url": f"https:{cover['url']}" if cover else None,
+                "genres": ", ".join(g["name"] for g in genres)
+            })
+
+        return jsonify({"similar_games": response}), 200
+
+    except HTTPException:
+        raise
+
+    except requests.RequestException as error:
+        logger.exception(error)
+        abort(502, description='Could not currently reach IGDB, try again later.')
+
+    except Exception as error:
+        logger.exception(error)
+        abort(500, description="Error trying to fetch similar games.") 
