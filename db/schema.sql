@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS "users" (
 CREATE TABLE IF NOT EXISTS "user_profiles" (
 	"profile_id" SERIAL NOT NULL,
 	"user_id" INTEGER NOT NULL,
-	"username" VARCHAR(255) NOT NULL,
+	"username" VARCHAR(255) NOT NULL UNIQUE,
 	"bio" TEXT,
 	"avatar_url" VARCHAR(255),
 	PRIMARY KEY("profile_id")
