@@ -1,5 +1,3 @@
-CREATE ROLE game_tracker LOGIN PASSWORD '123isastrongPassword!';
-
 REVOKE ALL ON DATABASE postgres FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT CONNECT ON DATABASE postgres TO game_tracker;
