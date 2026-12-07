@@ -10,6 +10,16 @@ The deployment branch for this project is [master](https://github.com/JackLikesH
 
 ___
 
+## Contributors
+
+- Arda Aydemir
+- Rhys Keiran Harripersad
+- Xia Jie Li
+- Sanooj Kumar Singh
+- Hubert Wyderski
+
+___
+
 **Access:** 
 - Public = no login needed. 
 - User = logged in. 
@@ -173,12 +183,17 @@ cloud-sql-proxy INSTANCE_CONNECTION_NAME --port 5432
 In your local `.env` / environment:
 
 ```
-DATABASE_URL='postgresql://game_tracker:PASSWORD@127.0.0.1:5432/postgres'
+DATABASE_URL='postgresql://game_tracker:<password>@127.0.0.1:5432/postgres'
+SECRET_KEY=''
 ```
 
 Connect as **`game_tracker`**, not `postgres`. The `postgres` role owns the tables and bypasses row-level security, so the access policies would not be enforced.
 
 Keep the single quotes around the value if the password contains `!`.
+
+<password> should be replaced by whatever password you used to create the game_tracker role with.
+
+SECRET_KEY can be of any value.
 
 #### 4. Run the app
 
