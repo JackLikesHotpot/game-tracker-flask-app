@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from .models import User, db, UserProfile
 from functools import wraps
 
-auth_bp = Blueprint("auth", __name__)
+auth_bp = Blueprint("auth", __name__, url_prefix='/api')
 
 def login_required(view):
     @wraps(view)
@@ -13,12 +13,12 @@ def login_required(view):
         return view(*args, **kwargs)
     return wrapped
 
-@auth_bp.route("/api/logout", methods=["POST"])
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return jsonify({"message": "Logged out successfully."}), 200
 
-@auth_bp.route("/api/me", methods=["GET"])
+@auth_bp.route("/me", methods=["GET"])
 @login_required
 def me():
     user = db.session.get(User, session["id"])
@@ -104,6 +104,7 @@ def delete_account():
 
 
 @auth_bp.route("/api/login", methods=["POST"])
+@auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
@@ -124,7 +125,7 @@ def login():
 
     return jsonify({"message": "Logged in successfully!"}), 200
 
-@auth_bp.route("/api/register", methods=["POST"])
+@auth_bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
