@@ -33,6 +33,78 @@ def me():
     }), 200
 
 
+@auth_bp.route("/api/me", methods=["PUT"])
+@login_required
+def update_account():
+    """Change the logged-in user's email and/or password.
+    Expects JSON {current_password, email?, new_password?}.
+    Returns 200 on success, 400 for bad input, 403 if current_password is
+    wrong, 409 if the new email is taken."""
+    user = db.session.get(User, session["id"])
+    if not user:
+        session.clear()
+        return jsonify({"error": "Authentication required."}), 401
+
+    data = request.get_json(silent=True) or {}
+    current_password = data.get("current_password") or ""
+    new_email = data.get("email")
+    new_password = data.get("new_password")
+
+    if new_email is None and new_password is None:
+        return jsonify({"error": "Provide an email and/or new_password."}), 400
+    if not user.check_password(current_password):
+        return jsonify({"error": "Current password is incorrect."}), 403
+
+    if new_email is not None:
+        new_email = new_email.strip().lower()
+        if "@" not in new_email or len(new_email) > 120:
+            return jsonify({"error": "Invalid email address."}), 400
+        existing = User.query.filter_by(email=new_email).first()
+        if existing and existing.user_id != user.user_id:
+            return jsonify({"error": "Email already in use."}), 409
+        user.email = new_email
+
+    if new_password is not None:
+        if len(new_password) < 8 or len(new_password) > 128:
+            return jsonify({"error": "Password must be 8-128 characters."}), 400
+        user.set_password(new_password)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Email already in use."}), 409
+
+    return jsonify({"message": "Account updated successfully."}), 200
+
+
+@auth_bp.route("/api/me", methods=["DELETE"])
+@login_required
+def delete_account():
+    """Permanently delete the logged-in user's account and profile.
+    Expects JSON {current_password}. Returns 200, 403 if the password is
+    wrong, or 409 if other data still references the account."""
+    user = db.session.get(User, session["id"])
+    if not user:
+        session.clear()
+        return jsonify({"error": "Authentication required."}), 401
+
+    data = request.get_json(silent=True) or {}
+    if not user.check_password(data.get("current_password") or ""):
+        return jsonify({"error": "Current password is incorrect."}), 403
+
+    try:
+        db.session.delete(user)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Account still owns data and can't be deleted."}), 409
+
+    session.clear()
+    return jsonify({"message": "Account deleted."}), 200
+
+
+@auth_bp.route("/api/login", methods=["POST"])
 @auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json(silent=True) or {}
