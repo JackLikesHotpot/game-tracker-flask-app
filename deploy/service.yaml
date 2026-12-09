@@ -1,0 +1,84 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/ingress-status: all
+    run.googleapis.com/invoker-iam-disabled: 'true'
+    run.googleapis.com/maxScale: '3'
+    run.googleapis.com/urls: '["https://game-tracker-flask-app-710885592816.europe-west2.run.app","https://game-tracker-flask-app-psc4ui2fga-nw.a.run.app"]'
+  labels:
+    cloud.googleapis.com/location: europe-west2
+    commit-sha: 9ec088ed2626a7de06208b94732ef00beb74972e
+    gcb-build-id: 159d4477-32d5-4b98-af31-32720cdf2813
+    gcb-trigger-id: 25419e3b-f641-4e7a-aaa8-6223a5f8bbe8
+    gcb-trigger-region: global
+    managed-by: gcp-cloud-build-deploy-cloud-run
+    run.googleapis.com/satisfiesPzs: 'true'
+  name: game-tracker-flask-app
+  namespace: '710885592816'
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: '0'
+        run.googleapis.com/client-name: gcloud
+        run.googleapis.com/client-version: 594.0.1
+        run.googleapis.com/cloudsql-instances: cloud-comp-api:europe-west2:cloud-comp-api
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/sessionAffinity: 'false'
+        run.googleapis.com/startup-cpu-boost: 'true'
+      labels:
+        client.knative.dev/nonce: ctgzidcaka
+        commit-sha: 9ec088ed2626a7de06208b94732ef00beb74972e
+        gcb-build-id: 159d4477-32d5-4b98-af31-32720cdf2813
+        gcb-trigger-id: 25419e3b-f641-4e7a-aaa8-6223a5f8bbe8
+        gcb-trigger-region: global
+        managed-by: gcp-cloud-build-deploy-cloud-run
+        run.googleapis.com/startupProbeType: Default
+    spec:
+      containerConcurrency: 5
+      containers:
+      - env:
+        - name: SESSION_COOKIE_SECURE
+          value: 'true'
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: database-url
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: flask-secret
+        - name: TWITCH_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: twitch-client-id
+        - name: TWITCH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: twitch-client-secret
+        image: europe-west2-docker.pkg.dev/cloud-comp-api/cloud-run-source-deploy/game-tracker-flask-app/game-tracker-flask-app:9ec088ed2626a7de06208b94732ef00beb74972e
+        name: placeholder-1
+        ports:
+        - containerPort: 8080
+          name: http1
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        startupProbe:
+          failureThreshold: 1
+          periodSeconds: 240
+          tcpSocket:
+            port: 8080
+          timeoutSeconds: 240
+      serviceAccountName: 710885592816-compute@developer.gserviceaccount.com
+      timeoutSeconds: 300
+  traffic:
+  - latestRevision: true
+    percent: 100
