@@ -44,9 +44,14 @@ def add_game_to_list(profile_id):
     if data is None or 'game_id' not in data:
         return jsonify({"error": "Request requires game_id"}), 400
 
-    if session.get('loggedin') is None:
+    user_id = session.get('id')
+    if session.get('loggedin') or user_id is None:
         return jsonify({"error": 'Please Log in to add a game'}), 401
 
+    game_id = data['game_id']
+    if type(game_id) is not int:
+        conn.close()
+        return jsonify({'error': 'game_id must be a number'})
 
     
     conn = generate_db_conn()
@@ -55,23 +60,16 @@ def add_game_to_list(profile_id):
         conn.close()
         return jsonify({"error": f"Profile: {profile_id} not found"}), 404
 
-    user_id = session.get('id')
     if profile['user_id'] != user_id:
         conn.close()
         return jsonify({"error": "You can only edit your own list"}), 403
 
 
-    
-    game_id = data['game_id']
+
     game = conn.execute("SELECT game_id FROM games WHERE game_id = %s", (game_id,)).fetchone()
     if game is None:
         conn.close()
         return jsonify({"error": f"Game: {game_id} not found"}), 404
-
-    if type(game_id) is not int:
-        conn.close()
-        return jsonify({'error': 'game_id must be a number'})
-
     
     
     
