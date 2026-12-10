@@ -10,6 +10,16 @@ The deployment branch for this project is [master](https://github.com/JackLikesH
 
 ___
 
+## Contributors
+
+- Arda Aydemir
+- Rhys Keiran Harripersad
+- Xia Jie Li
+- Sanooj Kumar Singh
+- Hubert Wyderski
+
+___
+
 **Access:** 
 - Public = no login needed. 
 - User = logged in. 
@@ -44,6 +54,14 @@ ___
 | `GET` | `/profiles/<profile_id>` | Get a profile | Public |
 | `PUT` | `/profiles/<profile_id>` | Update the profile bio (JSON body) | Owner |
 
+### Reviews
+
+| Method | Route | Description | Access |
+|---|---|---|---|
+| `GET` | `/games/catalogue/<game_id>/reviews` | Get all reviews for a game | Public |
+| `GET` | `/games/catalogue/<game_id>/rating` | Get a game's average rating and number of ratings | Public |
+| `GET` | `/profiles/<profile_id>/reviews` | Get all reviews by a user | Public |
+
 ### Planned routes
 
 These are designed but not yet built.
@@ -56,14 +74,6 @@ These are designed but not yet built.
 | `POST` | `/lists/<profile_id>` | Add a game to the list (JSON body: `game_id`) | Owner |
 | `PUT` | `/lists/<profile_id>/<game_id>` | Add or update a review and/or rating (JSON body) | Owner |
 | `DELETE` | `/lists/<profile_id>/<game_id>` | Remove a game from the list | Owner |
-
-#### Reviews
-
-| Method | Route | Description | Access |
-|---|---|---|---|
-| `GET` | `/games/catalogue/<game_id>/reviews` | Get all reviews for a game | Public |
-| `GET` | `/games/catalogue/<game_id>/rating` | Get a game's average rating and number of ratings | Public |
-| `GET` | `/profiles/<profile_id>/reviews` | Get all reviews by a user | Public |
 
 #### Profiles
 
@@ -173,12 +183,17 @@ cloud-sql-proxy INSTANCE_CONNECTION_NAME --port 5432
 In your local `.env` / environment:
 
 ```
-DATABASE_URL='postgresql://game_tracker:PASSWORD@127.0.0.1:5432/postgres'
+DATABASE_URL='postgresql://game_tracker:<password>@127.0.0.1:5432/postgres'
+SECRET_KEY=''
 ```
 
 Connect as **`game_tracker`**, not `postgres`. The `postgres` role owns the tables and bypasses row-level security, so the access policies would not be enforced.
 
 Keep the single quotes around the value if the password contains `!`.
+
+<password> should be replaced by whatever password you used to create the game_tracker role with.
+
+SECRET_KEY can be of any value.
 
 #### 4. Run the app
 

@@ -6,6 +6,7 @@ from .models import db
 from .routes.games import games_bp
 from .routes.profiles import profilesBp
 from .routes.lists import listsBp
+from .routes.reviews import reviewsBp
 from .rls import init_rls
 
 
@@ -33,6 +34,7 @@ def create_app(test_config=None):
     app.register_blueprint(games_bp)
     app.register_blueprint(profilesBp)
     app.register_blueprint(listsBp)
+    app.register_blueprint(reviewsBp)
 
     @app.get('/health')
     def health():

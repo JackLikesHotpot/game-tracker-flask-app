@@ -6,7 +6,7 @@ from flask import abort, session, has_request_context
 def generate_db_conn(user_id=None, is_admin=None):
     """
     Helper function to create a connection to the database and returns rows as a dictionary.
-    Function usable by other files.
+    Gets the user_id and is_admin parameters from the current Flask session, and sets them into Postgres' memory.
     """
     conn = psycopg.connect(os.environ.get('DATABASE_URL'), row_factory=dict_row)
 
